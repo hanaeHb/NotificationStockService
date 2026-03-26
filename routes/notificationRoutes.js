@@ -3,7 +3,7 @@ const router = express.Router();
 const notificationController = require("../controller/notificationController");
 const authMiddleware = require("../middleware/authMiddleware");
 const hasRole = require("../middleware/hasRole");
-
+const Notification = require("../models/notification");
 /**
  * @swagger
  * tags:
@@ -11,6 +11,74 @@ const hasRole = require("../middleware/hasRole");
  *   description: Gestion des notifications
  */
 
+// Route /pending
+// Route /pending
+router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (req, res) => {
+    try {
+        const notifications = await Notification.find({
+            niveau: "INFO",
+            statut: "NON_LUE",
+            "fournisseur.userId": { $exists: true } // juste notifications dyal fournisseurs
+        })
+            .sort({ dateAlerte: -1 })
+            .limit(10);
+
+        // map l JSON li bghiti treturn f frontend
+        const pendingFournisseurs = notifications.map(notif => ({
+            _id: notif._id,
+            dateAlerte: notif.dateAlerte,
+            userId: notif.fournisseur.userId,
+            firstName: notif.fournisseur.firstName,
+            lastName: notif.fournisseur.lastName,
+            email: notif.fournisseur.email,
+            role: notif.fournisseur.role,
+            message: notif.message
+        }));
+
+        res.json(pendingFournisseurs);
+
+    } catch (err) {
+        res.status(500).json({ message: "Erreur fetching pending fournisseurs", error: err.message });
+    }
+});
+
+router.get(
+    "/validated",
+    authMiddleware,
+    hasRole("ADMIN"),
+    async (req, res) => {
+        try {
+
+            const notifications = await Notification.find({
+                niveau: "INFO",
+                statut: "VALIDATED",
+                "fournisseur.userId": { $exists: true }
+            })
+                .sort({ dateAlerte: -1 });
+
+            const validatedFournisseurs = notifications.map(notif => ({
+                _id: notif._id,
+                dateAlerte: notif.dateAlerte,
+                userId: notif.fournisseur.userId,
+                firstName: notif.fournisseur.firstName,
+                lastName: notif.fournisseur.lastName,
+                email: notif.fournisseur.email,
+                role: notif.fournisseur.role,
+                message: notif.message
+            }));
+
+            res.json(validatedFournisseurs);
+
+        } catch (err) {
+            res.status(500).json({
+                message: "Erreur fetching validated fournisseurs",
+                error: err.message
+            });
+        }
+    }
+);
+
+router.put("/:id/status", authMiddleware, hasRole("Procurement Manager"), notificationController.updateStatus);
 /**
  * @swagger
  * /api/notifications:
@@ -23,7 +91,7 @@ const hasRole = require("../middleware/hasRole");
  *       200:
  *         description: Liste des notifications
  */
-router.get("/", authMiddleware, notificationController.getAll);
+ router.get("/", authMiddleware, notificationController.getAll);
 
 /**
  * @swagger

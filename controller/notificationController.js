@@ -1,5 +1,6 @@
 const Notification = require("../models/Notification");
 const notificationModel = require("../models/notificationModel");
+const emailService = require("../Service/emailService");
 
 exports.getAll = async (req, res) => {
     try {
@@ -19,7 +20,40 @@ exports.getById = async (req, res) => {
         res.status(500).json({ message: "Erreur fetching notification", error: error.message });
     }
 };
+// PUT /api/notifications/:id/status
+exports.updateStatus = async (req, res) => {
+    try {
+        const status = req.body.status || req.query.status; // body aw query
+        if (!status) return res.status(400).json({ message: "Status is required" });
 
+        const notification = await Notification.findById(req.params.id);
+        if (!notification) return res.status(404).json({ message: "Notification not found" });
+
+        notification.statut = status.toUpperCase();
+        await notification.save();
+
+        // ===============================
+        // Send email to fournisseur
+        // ===============================
+        const email = notification.fournisseur?.email;
+        if (email) {
+            const subject = status === "validated" ? "Compte validé" : "Compte refusé";
+            let body = "";
+            if (status === "validated") {
+                body = `Votre compte fournisseur a été validé. Connectez-vous ici: http://localhost:3000/login`;
+            } else {
+                body = `Votre compte fournisseur a été refusé. Pour plus d'informations, contactez l'administrateur.`;
+            }
+
+            await emailService.sendEmail(email, subject, body);
+        }
+
+        res.json({ message: `Notification ${status} updated and email sent`, notification });
+    } catch (error) {
+        console.error("Erreur updating notification status:", error);
+        res.status(500).json({ message: "Erreur updating notification status", error: error.message });
+    }
+};
 exports.create = async (req, res) => {
     try {
         const alerte = new notificationModel({
