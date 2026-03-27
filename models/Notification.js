@@ -9,7 +9,10 @@ const notificationSchema = new mongoose.Schema({
         firstName: String,
         lastName: String,
         email: String,
-        role: String
+        cin: String,
+        phone: String,
+        role: String,
+        cvPath: String,
     },
 
     dateAlerte: {

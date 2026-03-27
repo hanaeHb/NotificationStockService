@@ -8,8 +8,9 @@ const connectDB = require('./db');
 const { Kafka } = require('kafkajs');
 const Notification = require('./models/Notification');
 const emailService = require('./Service/emailService');
-
+const path = require('path');
 const app = express();
+const axios = require('axios');
 
 // Middleware
 app.use(bodyParser.json());
@@ -18,7 +19,22 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
-
+app.use('/uploads/cv', express.static(path.join(__dirname, 'uploads/cv')));
+app.get('/download/cv/:filename', async (req, res) => {
+  const fileName = req.params.filename;
+  try {
+    const response = await axios({
+      url: `http://localhost:8098/uploads/cv/${fileName}`, 
+      method: 'GET',
+      responseType: 'stream',
+    });
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    response.data.pipe(res);
+  } catch (err) {
+    console.error("Error fetching file from Security service:", err.message);
+    res.status(404).send('File not found in Security service');
+  }
+});
 // Connect MongoDB
 connectDB();
 
@@ -54,7 +70,6 @@ const consumer = kafka.consumer({
 });
 
 const runKafkaConsumer = async () => {
-
   await consumer.connect();
 
   await consumer.subscribe({
@@ -87,7 +102,10 @@ const runKafkaConsumer = async () => {
             firstName: event.firstName,
             lastName: event.lastName,
             email: event.email,
-            role: event.role
+            cin: event.cin,
+            phone: event.phone,
+            role: event.role,
+            cvPath: event.cvPath,
           },
 
           niveau: "INFO",
@@ -96,8 +114,8 @@ const runKafkaConsumer = async () => {
 
         await emailService.sendEmail(
             event.email,
-            "Compte en attente",
-            "Votre compte est en attente de validation."
+            "Account Pending Verification",
+            "Your account is currently under review. We will notify you once it has been approved."
         );
       }
 
@@ -108,28 +126,22 @@ const runKafkaConsumer = async () => {
 
         await Notification.create({
           message: `Fournisseur ${event.email} a été ${event.status}.`,
-
           fournisseur: {
             userId: event.userId,
             email: event.email
           },
-
-          niveau: event.status === "validated"
-              ? "SUCCESS"
-              : "ERROR",
-
+          niveau: event.status === "validated" ? "SUCCESS" : "ERROR",
           statut: "NON_LUE"
         });
 
-        const subject =
-            event.status === "validated"
-                ? "Compte validé"
-                : "Compte refusé";
+        const subject = event.status === "validated" ? "Compte validé" : "Compte refusé";
 
-        const body =
-            event.status === "validated"
-                ? "Votre compte fournisseur a été validé."
-                : "Votre compte fournisseur a été refusé.";
+        let body = "";
+        if (event.status === "validated") {
+          body = `Votre compte fournisseur a été validé. Connectez-vous ici: http://localhost:3000/login`;
+        } else {
+          body = `Votre compte fournisseur a été refusé. Pour plus d'informations, contactez l'administrateur.`;
+        }
 
         await emailService.sendEmail(event.email, subject, body);
       }

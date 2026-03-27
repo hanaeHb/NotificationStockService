@@ -11,19 +11,18 @@ const Notification = require("../models/notification");
  *   description: Gestion des notifications
  */
 
-// Route /pending
+
 // Route /pending
 router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (req, res) => {
     try {
         const notifications = await Notification.find({
             niveau: "INFO",
             statut: "NON_LUE",
-            "fournisseur.userId": { $exists: true } // juste notifications dyal fournisseurs
+            "fournisseur.userId": { $exists: true }
         })
             .sort({ dateAlerte: -1 })
             .limit(10);
 
-        // map l JSON li bghiti treturn f frontend
         const pendingFournisseurs = notifications.map(notif => ({
             _id: notif._id,
             dateAlerte: notif.dateAlerte,
@@ -31,8 +30,13 @@ router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (re
             firstName: notif.fournisseur.firstName,
             lastName: notif.fournisseur.lastName,
             email: notif.fournisseur.email,
+            phone: notif.fournisseur.phone,
+            cin: notif.fournisseur.cin,
             role: notif.fournisseur.role,
-            message: notif.message
+            message: notif.message,
+            cvFile: notif.fournisseur.cvPath
+                ? `/uploads/cv/${notif.fournisseur.cvPath.split("\\").pop()}` // chemin relatif pour le frontend
+                : null
         }));
 
         res.json(pendingFournisseurs);
@@ -63,6 +67,8 @@ router.get(
                 firstName: notif.fournisseur.firstName,
                 lastName: notif.fournisseur.lastName,
                 email: notif.fournisseur.email,
+                phone: notif.fournisseur.phone,
+                cin: notif.fournisseur.cin,
                 role: notif.fournisseur.role,
                 message: notif.message
             }));
@@ -91,7 +97,7 @@ router.put("/:id/status", authMiddleware, hasRole("Procurement Manager"), notifi
  *       200:
  *         description: Liste des notifications
  */
- router.get("/", authMiddleware, notificationController.getAll);
+router.get("/", authMiddleware, notificationController.getAll);
 
 /**
  * @swagger
@@ -138,3 +144,4 @@ router.put("/:id", authMiddleware, hasRole("ADMIN"), notificationController.upda
 router.delete("/:id", authMiddleware, hasRole("ADMIN"), notificationController.delete);
 
 module.exports = router;
+

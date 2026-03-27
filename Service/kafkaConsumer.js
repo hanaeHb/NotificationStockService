@@ -47,7 +47,10 @@ const runConsumer = async () => {
                         firstName: event.firstName,
                         lastName: event.lastName,
                         email: event.email,
-                        role: event.role
+                        cin: event.cin,
+                        phone: event.phone,
+                        role: event.role,
+                        cvPath: event.cvPath
                     },
 
                     niveau: "INFO",
