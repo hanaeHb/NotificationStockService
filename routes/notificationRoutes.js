@@ -4,6 +4,7 @@ const notificationController = require("../controller/notificationController");
 const authMiddleware = require("../middleware/authMiddleware");
 const hasRole = require("../middleware/hasRole");
 const Notification = require("../models/notification");
+const { hasAnyRole } = require("../middleware/hasAnyRole");
 /**
  * @swagger
  * tags:
@@ -35,7 +36,7 @@ router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (re
             role: notif.fournisseur.role,
             message: notif.message,
             cvFile: notif.fournisseur.cvPath
-                ? `/uploads/cv/${notif.fournisseur.cvPath.split("\\").pop()}` // chemin relatif pour le frontend
+                ? `/uploads/cv/${notif.fournisseur.cvPath.split("\\").pop()}`
                 : null
         }));
 
@@ -49,7 +50,7 @@ router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (re
 router.get(
     "/validated",
     authMiddleware,
-    hasRole("ADMIN"),
+    hasRole("ADMIN", "Procurement Manager"),
     async (req, res) => {
         try {
 
@@ -70,7 +71,10 @@ router.get(
                 phone: notif.fournisseur.phone,
                 cin: notif.fournisseur.cin,
                 role: notif.fournisseur.role,
-                message: notif.message
+                message: notif.message,
+                cvFile: notif.fournisseur.cvPath
+                    ? `/uploads/cv/${notif.fournisseur.cvPath.split("\\").pop()}` // chemin relatif pour le frontend
+                    : null
             }));
 
             res.json(validatedFournisseurs);
