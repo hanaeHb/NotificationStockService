@@ -14,7 +14,7 @@ const { hasAnyRole } = require("../middleware/hasAnyRole");
 
 
 // Route /pending
-router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (req, res) => {
+router.get("/pending", authMiddleware, hasRole("Procurement Manager", "ADMIN"), async (req, res) => {
     try {
         const notifications = await Notification.find({
             niveau: "INFO",
@@ -46,7 +46,19 @@ router.get("/pending", authMiddleware, hasRole("Procurement Manager"), async (re
         res.status(500).json({ message: "Erreur fetching pending fournisseurs", error: err.message });
     }
 });
+router.get("/stock-alerts", authMiddleware,hasRole("Inventory Manager"), async (req, res) => {
+    try {
+        const alerts = await Notification.find({
+            niveau: "ERROR",
+            statut: "NON_LUE",
+            fournisseur: { $exists: false }
+        }).sort({ dateAlerte: -1 });
 
+        res.json(alerts);
+    } catch (err) {
+        res.status(500).json({ message: "Erreur fetching stock alerts", error: err.message });
+    }
+});
 router.get(
     "/validated",
     authMiddleware,
@@ -88,6 +100,12 @@ router.get(
     }
 );
 
+router.put(
+    "/:id/mark-as-read",
+    authMiddleware,
+    hasRole("Inventory Manager"),
+    notificationController.markAsRead
+);
 router.put("/:id/status", authMiddleware, hasRole("Procurement Manager"), notificationController.updateStatus);
 /**
  * @swagger

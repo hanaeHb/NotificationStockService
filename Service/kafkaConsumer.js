@@ -12,36 +12,31 @@ const consumer = kafka.consumer({
 });
 
 const runConsumer = async () => {
-
     await consumer.connect();
-
-    await consumer.subscribe({
-        topic: "fournisseur-registered",
-        fromBeginning: false
-    });
-
-    await consumer.subscribe({
-        topic: "fournisseur-validated",
-        fromBeginning: false
-    });
+    await consumer.subscribe({ topic: "low-stock-alert", fromBeginning: false });
+    await consumer.subscribe({ topic: "fournisseur-registered", fromBeginning: false });
+    await consumer.subscribe({ topic: "fournisseur-validated", fromBeginning: false });
 
     await consumer.run({
         eachMessage: async ({ topic, message }) => {
-
             const event = JSON.parse(message.value.toString());
+            console.log(`📩 Kafka Event from [${topic}]:`, event);
 
-            console.log("📩 Kafka Event:", event);
-
-            // ===============================
-            // FOURNISSEUR REGISTERED
-            // ===============================
-            if (topic === "fournisseur-registered") {
-
+            // --- CASE 1: LOW STOCK ALERT ---
+            if (topic === "low-stock-alert") {
                 await Notification.create({
+                    message: `⚠️ Alerte Stock: Le produit "${event.nom}" a atteint son seuil critique (${event.quantiteActuelle} restants). Veuillez informer le responsable d'achat.`,
+                    niveau: "ERROR",
+                    statut: "NON_LUE",
+                    dateAlerte: new Date()
+                });
+                console.log("✅ Alerte stock enregistrée");
+            }
 
-                    message:
-                        `Fournisseur ${event.firstName} ${event.lastName} a créé un compte.`,
-
+            // --- CASE 2: FOURNISSEUR REGISTERED ---
+            else if (topic === "fournisseur-registered") {
+                await Notification.create({
+                    message: `Fournisseur ${event.firstName} ${event.lastName} a créé un compte.`,
                     fournisseur: {
                         userId: event.userId,
                         firstName: event.firstName,
@@ -52,7 +47,6 @@ const runConsumer = async () => {
                         role: event.role,
                         cvPath: event.cvPath
                     },
-
                     niveau: "INFO",
                     statut: "NON_LUE"
                 });
@@ -64,11 +58,8 @@ const runConsumer = async () => {
                 );
             }
 
-            // ===============================
-            // FOURNISSEUR VALIDATED
-            // ===============================
-            if (topic === "fournisseur-validated") {
-
+            // --- CASE 3: FOURNISSEUR VALIDATED ---
+            else if (topic === "fournisseur-validated") {
                 await Notification.create({
                     message: `Fournisseur ${event.email} a été ${event.status}.`,
                     fournisseur: {
@@ -80,13 +71,9 @@ const runConsumer = async () => {
                 });
 
                 const subject = event.status === "validated" ? "Compte validé" : "Compte refusé";
-
-                let body = "";
-                if (event.status === "validated") {
-                    body = `Votre compte fournisseur a été validé. Connectez-vous ici: http://localhost:3000/login`;
-                } else {
-                    body = `Votre compte fournisseur a été refusé. Pour plus d'informations, contactez l'administrateur.`;
-                }
+                let body = event.status === "validated"
+                    ? `Votre compte fournisseur a été validé. Connectez-vous ici: http://localhost:3000/login`
+                    : `Votre compte fournisseur a été refusé. Pour plus d'informations, contactez l'administrateur.`;
 
                 await emailService.sendEmail(event.email, subject, body);
             }
