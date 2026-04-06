@@ -108,6 +108,28 @@ exports.update = async (req, res) => {
     }
 };
 
+exports.createReplenishmentRequest = async (req, res) => {
+    try {
+        const { productId, productName, requestedQty, fromManager } = req.body;
+
+        const notification = new Notification({
+            message: `Demande de réapprovisionnement: ${productName} (Qty: ${requestedQty})`,
+            productName,
+            productId,
+            requestedQty,
+            fromManager,
+            niveau: "REPLENISHMENT_ORDER", 
+            statut: "NON_LUE",
+            dateAlerte: new Date()
+        });
+
+        await notification.save();
+        res.status(201).json({ message: "Demande de réapprovisionnement envoyée ✅", notification });
+    } catch (error) {
+        res.status(500).json({ message: "Erreur creation request", error: error.message });
+    }
+};
+
 exports.delete = async (req, res) => {
     try {
         const notification = await Notification.findByIdAndDelete(req.params.id);

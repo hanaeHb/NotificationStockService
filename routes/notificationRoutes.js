@@ -107,6 +107,26 @@ router.put(
     notificationController.markAsRead
 );
 router.put("/:id/status", authMiddleware, hasRole("Procurement Manager"), notificationController.updateStatus);
+
+router.post(
+    "/create-request",
+    authMiddleware,
+    hasRole("Inventory Manager"),
+    notificationController.createReplenishmentRequest
+);
+
+router.get("/replenishment-requests", authMiddleware, hasRole("Procurement Manager"), async (req, res) => {
+    try {
+        const requests = await Notification.find({
+            niveau: "REPLENISHMENT_ORDER",
+            statut: "NON_LUE"
+        }).sort({ dateAlerte: -1 });
+
+        res.json(requests);
+    } catch (err) {
+        res.status(500).json({ message: "Erreur fetching requests", error: err.message });
+    }
+});
 /**
  * @swagger
  * /api/notifications:

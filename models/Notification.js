@@ -4,6 +4,8 @@ const notificationSchema = new mongoose.Schema({
 
     message: String,
 
+    type: String,
+    
     fournisseur: {
         userId: Number,
         firstName: String,
@@ -14,6 +16,12 @@ const notificationSchema = new mongoose.Schema({
         role: String,
         cvPath: String,
     },
+
+    productName: String,
+    productId: String,
+    requestedQty: Number,
+    fromManager: String,
+    category: String,
 
     dateAlerte: {
         type: Date,

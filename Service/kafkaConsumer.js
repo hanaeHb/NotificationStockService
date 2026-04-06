@@ -16,6 +16,8 @@ const runConsumer = async () => {
     await consumer.subscribe({ topic: "low-stock-alert", fromBeginning: false });
     await consumer.subscribe({ topic: "fournisseur-registered", fromBeginning: false });
     await consumer.subscribe({ topic: "fournisseur-validated", fromBeginning: false });
+    await consumer.subscribe({ topic: 'replenishment-requested', fromBeginning: true });
+    await consumer.subscribe({ topic: 'order-notifications', fromBeginning: true });
 
     await consumer.run({
         eachMessage: async ({ topic, message }) => {
@@ -76,6 +78,47 @@ const runConsumer = async () => {
                     : `Votre compte fournisseur a été refusé. Pour plus d'informations, contactez l'administrateur.`;
 
                 await emailService.sendEmail(event.email, subject, body);
+            }
+
+            else if (topic === 'replenishment-requested') {
+                const newRequest = new Notification({
+                    message: `Demand: ${event.productName} (${event.category}) requested by ${event.fromManager}`, 
+                    productName: event.productName,
+                    productId: event.productId,
+                    requestedQty: event.requestedQty,
+                    fromManager: event.fromManager,
+                    category: event.category, 
+                    niveau: "REPLENISHMENT_ORDER",
+                    statut: "NON_LUE",
+                    dateAlerte: new Date()
+                });
+
+                await newRequest.save();
+                console.log(`Replenishment Request for ${event.category} saved to DB! ✅`);
+            }
+
+            else if (topic === "order-notifications") {
+                const { email, product, quantity, orderId, message } = event;
+
+                await Notification.create({
+                    message: message || `Nouvelle commande: ${quantity}x ${product}`,
+                    orderId: orderId,
+                    niveau: "RFQ",
+                    product: product,
+                    quantity: quantity,
+                    statut: "NON_LUE",
+                    dateAlerte: new Date(),
+                    type: "NEW_ORDER_REQUEST"
+                });
+
+                await emailService.sendEmail(
+                    email,
+                    "New Purchase Request (RFQ)",
+                    `Hello, the manager requested a price for ${quantity} units of ${product}. 
+                     Please log in to submit your price : http://localhost:3000/login`
+                );
+
+                console.log(`✅ Notification & Email sent to supplier: ${email}`);
             }
         }
     });
